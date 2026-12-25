@@ -1,0 +1,721 @@
+  <!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>ISLA DE LA ECHO — Enhanced 3D</title>
+    <style>
+        * { box-sizing: border-box; touch-action: none; user-select: none; -webkit-user-select: none; }
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #000;
+            font-family: 'Segoe UI', sans-serif;
+            color: #fff;
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+        }
+
+        /* HUD */
+        #top-left { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); display: flex; gap: 10px; align-items: center; pointer-events: none; z-index: 5; }
+        #radar { width: 76px; height: 76px; border-radius: 50%; background: rgba(5, 18, 28, 0.75); border: 2px solid rgba(0, 242, 254, 0.6); box-shadow: 0 0 12px rgba(0, 242, 254, 0.25); }
+        #bars { width: 145px; }
+        .bar-box { background: rgba(0,0,0,0.65); border: 1px solid rgba(255,255,255,0.25); height: 9px; margin-bottom: 5px; border-radius: 3px; overflow: hidden; }
+        .bar { height: 100%; width: 100%; transition: width 0.15s; }
+        #hp { background: linear-gradient(90deg, #ff416c, #ff4b2b); }
+        #hg { background: linear-gradient(90deg, #f7971e, #ffd200); }
+        #st { background: linear-gradient(90deg, #00b09b, #96c93d); }
+        .lbl { font-size: 8px; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 1px; text-shadow: 1px 1px 2px #000; }
+
+        #top-right { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; z-index: 6; }
+        #obj { text-align: right; background: rgba(5,15,25,0.65); padding: 8px 12px; border-right: 3px solid #00f2fe; border-radius: 3px; font-size: 11px; pointer-events: none; }
+        #obj b { color: #00f2fe; display: block; font-size: 9px; letter-spacing: 1.5px; }
+        #weather-tag { font-size: 9px; color: #88d8ff; margin-top: 3px; }
+        #btn-fs-hud { touch-action: manipulation; background: rgba(5,15,25,0.78); color: #00f2fe; border: 1px solid rgba(0,242,254,0.7); padding: 5px 10px; border-radius: 4px; font-size: 9px; font-weight: bold; letter-spacing: 1.2px; box-shadow: none; }
+
+        #danger { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle, transparent 48%, rgba(255,0,30,0.6) 100%); opacity: 0; transition: opacity 0.2s; z-index: 4; }
+        #pulse-flash { position: absolute; inset: 0; pointer-events: none; background: rgba(0, 242, 254, 0.45); opacity: 0; transition: opacity 0.35s; z-index: 4; }
+
+        /* Story Box */
+        #story { position: absolute; top: calc(96px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: 86%; max-width: 460px; background: rgba(8,16,26,0.92); border: 1px solid #00f2fe; padding: 11px 14px; border-radius: 6px; text-align: center; display: none; z-index: 6; font-size: 12px; line-height: 1.4; box-shadow: 0 4px 20px rgba(0,0,0,0.6); }
+        #story-t { color: #00f2fe; font-weight: bold; font-size: 10px; letter-spacing: 1.5px; margin-bottom: 3px; }
+
+        /* Touch Controls */
+        #joy-zone { position: absolute; bottom: calc(22px + env(safe-area-inset-bottom)); left: calc(22px + env(safe-area-inset-left)); width: 118px; height: 118px; background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.25); border-radius: 50%; z-index: 5; }
+        #joy-knob { position: absolute; top: 34px; left: 34px; width: 46px; height: 46px; background: rgba(0,242,254,0.65); border-radius: 50%; pointer-events: none; }
+        
+        .action-btn { position: absolute; width: 58px; height: 58px; border-radius: 50%; background: rgba(5,12,20,0.68); border: 2px solid rgba(255,255,255,0.38); color: #fff; font-size: 10px; font-weight: bold; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 5; text-align: center; }
+        #btn-jump { bottom: calc(22px + env(safe-area-inset-bottom)); right: calc(22px + env(safe-area-inset-right)); }
+        #btn-sprint { bottom: calc(92px + env(safe-area-inset-bottom)); right: calc(22px + env(safe-area-inset-right)); }
+        #btn-torch { bottom: calc(162px + env(safe-area-inset-bottom)); right: calc(22px + env(safe-area-inset-right)); border-color: #ffd200; color: #ffd200; }
+        #btn-pulse { bottom: calc(22px + env(safe-area-inset-bottom)); right: calc(92px + env(safe-area-inset-right)); border-color: #00f2fe; color: #00f2fe; }
+        #btn-act { bottom: calc(92px + env(safe-area-inset-bottom)); right: calc(92px + env(safe-area-inset-right)); border-color: #96c93d; color: #96c93d; display: none; box-shadow: 0 0 15px rgba(150,201,61,0.5); }
+
+        /* Start / End Overlay */
+        #screen { position: absolute; inset: 0; background: radial-gradient(circle, rgba(12,28,42,0.94), rgba(3,8,14,0.99)); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 20px; z-index: 10; }
+        #screen h1 { font-size: 28px; letter-spacing: 4px; color: #00f2fe; margin: 0 0 10px 0; text-shadow: 0 0 15px rgba(0,242,254,0.5); }
+        #screen p { font-size: 13px; color: #b8d0e8; max-width: 380px; line-height: 1.5; margin-bottom: 20px; }
+        .screen-actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+        button { touch-action: manipulation; background: #00f2fe; color: #000; border: none; padding: 13px 26px; font-weight: bold; letter-spacing: 2px; border-radius: 4px; font-size: 13px; box-shadow: 0 0 18px rgba(0,242,254,0.4); }
+        button.secondary { background: transparent; color: #00f2fe; border: 1.5px solid #00f2fe; box-shadow: none; }
+    </style>
+</head>
+<body>
+
+    <div id="danger"></div>
+    <div id="pulse-flash"></div>
+
+    <div id="screen">
+        <h1>ISLA DE LA ECHO</h1>
+        <p>Enhanced Graphics, Radar, Campfire Healing, Dynamic Rainstorms & EMP Pulse Defense. Rotate to landscape and tap Fullscreen for edge-to-edge play.</p>
+        <div class="screen-actions">
+            <button id="start-btn" type="button">ENTER ISLAND</button>
+            <button id="btn-fs-start" class="secondary" type="button">FULLSCREEN</button>
+        </div>
+    </div>
+
+    <div id="top-left">
+        <canvas id="radar" width="76" height="76"></canvas>
+        <div id="bars">
+            <div class="lbl">Health</div><div class="bar-box"><div id="hp" class="bar"></div></div>
+            <div class="lbl">Hunger</div><div class="bar-box"><div id="hg" class="bar"></div></div>
+            <div class="lbl">Stamina</div><div class="bar-box"><div id="st" class="bar"></div></div>
+        </div>
+    </div>
+
+    <div id="top-right">
+        <div id="obj">
+            <b>DIRECTIVE</b>
+            <span id="obj-txt">Crystals: 0/3 | Logs: 0/3</span>
+            <div id="weather-tag">SKY: CLEAR</div>
+        </div>
+        <button id="btn-fs-hud" type="button">EXIT FULLSCREEN</button>
+    </div>
+
+    <div id="story"><div id="story-t"></div><div id="story-b"></div></div>
+
+    <div id="joy-zone"><div id="joy-knob"></div></div>
+    <div id="btn-torch" class="action-btn">TORCH<br>OFF</div>
+    <div id="btn-sprint" class="action-btn">RUN</div>
+    <div id="btn-jump" class="action-btn">JUMP</div>
+    <div id="btn-pulse" class="action-btn">PULSE<br>READY</div>
+    <div id="btn-act" class="action-btn">TAKE</div>
+
+    <script type="importmap">
+        { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        // --- PROCEDURAL TEXTURE GENERATOR (REALISTIC DETAIL, ZERO DOWNLOADS) ---
+        function createNoiseTexture(baseHex, grainHex, repeat = 16) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 128; canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = baseHex;
+            ctx.fillRect(0, 0, 128, 128);
+            for (let i = 0; i < 900; i++) {
+                ctx.fillStyle = grainHex;
+                ctx.globalAlpha = Math.random() * 0.25;
+                ctx.fillRect(Math.random() * 128, Math.random() * 128, 2, 2);
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(repeat, repeat);
+            return tex;
+        }
+
+        const groundTex = createNoiseTexture('#ffffff', '#000000', 28);
+        const waterTex = createNoiseTexture('#006994', '#66d9ff', 24);
+        const rockTex = createNoiseTexture('#5a5e60', '#222426', 4);
+
+        // --- WEB AUDIO ENGINE ---
+        let audioCtx = null;
+        function initAudio() {
+            if (audioCtx) return;
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const bufSize = audioCtx.sampleRate * 2;
+            const buffer = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = buffer; noise.loop = true;
+
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'lowpass'; filter.frequency.value = 360;
+            const gain = audioCtx.createGain();
+            gain.gain.value = 0.07;
+
+            const lfo = audioCtx.createOscillator();
+            lfo.frequency.value = 0.14;
+            const lfoGain = audioCtx.createGain();
+            lfoGain.gain.value = 0.035;
+            lfo.connect(lfoGain).connect(gain.gain);
+            lfo.start();
+
+            noise.connect(filter).connect(gain).connect(audioCtx.destination);
+            noise.start();
+        }
+
+        function playTone(freq, type, dur, vol = 0.14) {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+            osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            g.gain.setValueAtTime(vol, audioCtx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+            osc.connect(g).connect(audioCtx.destination);
+            osc.start(); osc.stop(audioCtx.currentTime + dur);
+        }
+
+        // --- RENDERER (TUNED FOR REALME 10 PRO 5G / ADRENO 619) ---
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x1a2a3a, 0.012);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 450);
+        camera.rotation.order = 'YXZ';
+        camera.position.set(0, 2.5, 43);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.BasicShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.1;
+        document.body.appendChild(renderer.domElement);
+
+        // --- FULLSCREEN & ORIENTATION RESIZE HANDLING ---
+        const btnFsStart = document.getElementById('btn-fs-start');
+        const btnFsHud = document.getElementById('btn-fs-hud');
+
+        function syncViewportSize() {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            camera.aspect = w / Math.max(h, 1);
+            camera.updateProjectionMatrix();
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+            renderer.setSize(w, h);
+        }
+
+        async function toggleFullscreen(lockLandscape = false) {
+            try {
+                if (!document.fullscreenElement) {
+                    const target = document.documentElement;
+                    const req = target.requestFullscreen || target.webkitRequestFullscreen;
+                    if (req) await req.call(target);
+                    if (lockLandscape && screen.orientation && screen.orientation.lock) {
+                        await screen.orientation.lock('landscape').catch(() => {});
+                    }
+                } else {
+                    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+                    if (exit) await exit.call(document);
+                }
+            } catch (_) {}
+            updateFullscreenLabels();
+            syncViewportSize();
+        }
+
+        function updateFullscreenLabels() {
+            const activeFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+            btnFsStart.textContent = activeFs ? 'EXIT FULLSCREEN' : 'FULLSCREEN';
+            btnFsHud.textContent = activeFs ? 'EXIT FULLSCREEN' : 'FULLSCREEN';
+        }
+
+        btnFsStart.addEventListener('click', () => toggleFullscreen(true));
+        btnFsHud.addEventListener('click', () => toggleFullscreen(false));
+
+        document.addEventListener('fullscreenchange', () => {
+            updateFullscreenLabels();
+            setTimeout(syncViewportSize, 80);
+        });
+        window.addEventListener('orientationchange', () => {
+            setTimeout(syncViewportSize, 150);
+            setTimeout(syncViewportSize, 400);
+        });
+        window.addEventListener('resize', syncViewportSize);
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', syncViewportSize);
+        }
+        updateFullscreenLabels();
+
+        // --- LIGHTING & PLAYER TORCH ---
+        const hemi = new THREE.HemisphereLight(0x99d6ff, 0x263824, 0.75);
+        scene.add(hemi);
+
+        const sun = new THREE.DirectionalLight(0xffe4b5, 1.7);
+        sun.position.set(45, 75, 30);
+        sun.castShadow = true;
+        sun.shadow.mapSize.set(1024, 1024);
+        const d = 65;
+        sun.shadow.camera.left = -d; sun.shadow.camera.right = d;
+        sun.shadow.camera.top = d; sun.shadow.camera.bottom = -d;
+        scene.add(sun);
+
+        const sunDisc = new THREE.Mesh(
+            new THREE.SphereGeometry(5, 12, 12),
+            new THREE.MeshBasicMaterial({ color: 0xfffae0 })
+        );
+        scene.add(sunDisc);
+
+        const torch = new THREE.SpotLight(0xfff0cc, 0, 32, Math.PI / 5, 0.4, 1);
+        torch.position.set(0.3, -0.2, 0);
+        torch.target.position.set(0, -0.3, -10);
+        camera.add(torch);
+        camera.add(torch.target);
+        scene.add(camera);
+
+        // --- DRIFTING CLOUDS ---
+        const clouds = [];
+        const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 });
+        for (let i = 0; i < 14; i++) {
+            const cGroup = new THREE.Group();
+            for (let j = 0; j < 3; j++) {
+                const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(3.5 + Math.random() * 2, 1), cloudMat);
+                puff.position.set(j * 3.5, Math.random() * 1.2, Math.random() * 2);
+                puff.scale.set(1.4, 0.55, 1.1);
+                cGroup.add(puff);
+            }
+            cGroup.position.set((Math.random() - 0.5) * 160, 26 + Math.random() * 8, (Math.random() - 0.5) * 160);
+            scene.add(cGroup);
+            clouds.push(cGroup);
+        }
+
+        // --- TERRAIN WITH TEXTURED BIOMES ---
+        function getHeight(x, z) {
+            const dist = Math.hypot(x, z);
+            if (dist > 62) return -3;
+            return Math.max(0, (62 - dist) * 0.12) + Math.sin(x * 0.085) * Math.cos(z * 0.085) * 3.4 - 1.2;
+        }
+
+        const geo = new THREE.PlaneGeometry(144, 144, 72, 72).rotateX(-Math.PI / 2);
+        const pos = geo.attributes.position, cols = [], c = new THREE.Color();
+        for (let i = 0; i < pos.count; i++) {
+            const x = pos.getX(i), z = pos.getZ(i), y = getHeight(x, z);
+            pos.setY(i, y);
+            if (y < 0.85) c.setHex(0xd2c08d);
+            else if (y < 4.8) c.setHex(0x2f6328);
+            else c.setHex(0x525756);
+            cols.push(c.r, c.g, c.b);
+        }
+        geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+        geo.computeVertexNormals();
+        const terrain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+            map: groundTex, vertexColors: true, roughness: 0.88, metalness: 0.04
+        }));
+        terrain.receiveShadow = true;
+        scene.add(terrain);
+
+        // --- ANIMATED OCEAN ---
+        const water = new THREE.Mesh(
+            new THREE.PlaneGeometry(340, 340).rotateX(-Math.PI / 2),
+            new THREE.MeshStandardMaterial({
+                map: waterTex, color: 0x007799, roughness: 0.18, metalness: 0.65, transparent: true, opacity: 0.88
+            })
+        );
+        scene.add(water);
+
+        // --- REALISTIC PALM TREES & COASTAL ROCKS ---
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4028, roughness: 0.95 });
+        const palmLeafMat = new THREE.MeshStandardMaterial({ color: 0x246b29, roughness: 0.75, side: THREE.DoubleSide });
+        const rockMat = new THREE.MeshStandardMaterial({ map: rockTex, color: 0x666a6c, roughness: 0.9 });
+
+        function spawnPalmTree(x, z) {
+            const y = getHeight(x, z);
+            if (y < 1.1) return;
+            const tree = new THREE.Group();
+            const h = 4.2 + Math.random() * 2.2;
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.32, h, 7), trunkMat);
+            trunk.position.y = h / 2;
+            trunk.rotation.z = (Math.random() - 0.5) * 0.18;
+            trunk.castShadow = true;
+            tree.add(trunk);
+
+            for (let f = 0; f < 6; f++) {
+                const frond = new THREE.Mesh(new THREE.ConeGeometry(0.65, 2.8, 4), palmLeafMat);
+                frond.position.set(0, h, 0);
+                frond.rotation.z = 1.15;
+                frond.rotation.y = (f / 6) * Math.PI * 2;
+                frond.translateY(1.2);
+                tree.add(frond);
+            }
+            tree.position.set(x, y, z);
+            scene.add(tree);
+        }
+
+        for (let i = 0; i < 65; i++) {
+            const a = Math.random() * Math.PI * 2, r = 8 + Math.random() * 46;
+            const x = Math.cos(a) * r, z = Math.sin(a) * r;
+            if (Math.hypot(x - 6, z - 34) < 8 || Math.hypot(x + 4, z - 36) < 6) continue;
+            spawnPalmTree(x, z);
+        }
+
+        for (let i = 0; i < 28; i++) {
+            const a = Math.random() * Math.PI * 2, r = 12 + Math.random() * 45;
+            const x = Math.cos(a) * r, z = Math.sin(a) * r, y = getHeight(x, z);
+            if (y < 0.2) continue;
+            const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8 + Math.random() * 1.4, 0), rockMat);
+            rock.position.set(x, y + 0.3, z);
+            rock.rotation.set(Math.random(), Math.random(), Math.random());
+            rock.castShadow = true;
+            scene.add(rock);
+        }
+
+        // --- CRASHED SEAPLANE ---
+        const plane = new THREE.Group();
+        const hullMat = new THREE.MeshStandardMaterial({ color: 0xd8dee4, roughness: 0.4, metalness: 0.6 });
+        const trimMat = new THREE.MeshStandardMaterial({ color: 0xd9433f, roughness: 0.5 });
+        const body = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.8, 7.5), hullMat); body.castShadow = true;
+        const wings = new THREE.Mesh(new THREE.BoxGeometry(11, 0.22, 1.8), trimMat); wings.position.set(0, 1.0, 0.5);
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.25, 2.2, 1.4), trimMat); tail.position.set(0, 1.4, 3.2);
+        const nose = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.9, 1.2, 8).rotateX(Math.PI / 2), hullMat); nose.position.set(0, 0, -4.1);
+        const flareLight = new THREE.PointLight(0xff4400, 4, 16); flareLight.position.set(0, 2.2, -1);
+        plane.add(body, wings, tail, nose, flareLight);
+        plane.position.set(6, getHeight(6, 34) + 0.6, 34);
+        plane.rotation.set(0.18, -0.7, -0.22);
+        scene.add(plane);
+
+        // --- SURVIVOR CAMPFIRE ---
+        const campX = -4, campZ = 36, campY = getHeight(campX, campZ);
+        const campGroup = new THREE.Group();
+        for (let k = 0; k < 6; k++) {
+            const log = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.4, 5), trunkMat);
+            log.rotation.set(Math.PI / 2.2, 0, (k / 6) * Math.PI * 2);
+            log.position.y = 0.15;
+            campGroup.add(log);
+        }
+        const fireFlame = new THREE.Mesh(
+            new THREE.ConeGeometry(0.45, 1.1, 6),
+            new THREE.MeshBasicMaterial({ color: 0xff7700 })
+        );
+        fireFlame.position.y = 0.55;
+        const fireLight = new THREE.PointLight(0xff6600, 4, 14);
+        fireLight.position.y = 1.2;
+        campGroup.add(fireFlame, fireLight);
+        campGroup.position.set(campX, campY, campZ);
+        scene.add(campGroup);
+
+        // --- BEACON TOWER ---
+        const beacon = new THREE.Group();
+        const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.6, 11.5, 8), new THREE.MeshStandardMaterial({ map: rockTex, color: 0x3b4248, metalness: 0.4 }));
+        tower.position.y = 5.75;
+        const core = new THREE.Mesh(new THREE.OctahedronGeometry(1.15), new THREE.MeshStandardMaterial({ color: 0xff3333, emissive: 0xff0000, emissiveIntensity: 0.9 }));
+        core.position.y = 13;
+        beacon.add(tower, core);
+        beacon.position.set(0, getHeight(0, 0), 0);
+        scene.add(beacon);
+
+        // --- ENEMIES: PATROLLING ECHOES ---
+        const enemies = [];
+        const enemyMat = new THREE.MeshStandardMaterial({ color: 0xff1144, emissive: 0xcc0022, emissiveIntensity: 1.6, transparent: true, opacity: 0.85 });
+        function spawnEnemy(x, z) {
+            const mesh = new THREE.Mesh(new THREE.ConeGeometry(0.75, 2.5, 6), enemyMat);
+            mesh.position.set(x, getHeight(x, z) + 1.4, z);
+            mesh.userData = { homeX: x, homeZ: z, angle: Math.random() * Math.PI * 2, stun: 0 };
+            scene.add(mesh); enemies.push(mesh);
+        }
+        spawnEnemy(-18, 8); spawnEnemy(18, -14); spawnEnemy(5, -26);
+
+        // --- ITEMS & STORY ---
+        const items = [];
+        function addItem(type, x, z, title = "", text = "") {
+            const y = getHeight(x, z);
+            let mesh;
+            if (type === 'crystal') {
+                mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.65), new THREE.MeshStandardMaterial({ color: 0x00f2fe, emissive: 0x00c3ff, emissiveIntensity: 1.6 }));
+                mesh.position.set(x, y + 1.2, z);
+            } else if (type === 'log') {
+                mesh = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.25, 0.55), new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xffaa00, emissiveIntensity: 1.0 }));
+                mesh.position.set(x, y + 0.5, z);
+            } else {
+                mesh = new THREE.Mesh(new THREE.SphereGeometry(0.35, 6, 6), new THREE.MeshStandardMaterial({ color: 0xff416c, emissive: 0x660011 }));
+                mesh.position.set(x, y + 0.4, z);
+            }
+            mesh.userData = { type, collected: false, title, text };
+            scene.add(mesh); items.push(mesh);
+        }
+
+        addItem('crystal', -26, 12); addItem('crystal', 23, -20); addItem('crystal', 9, 27);
+        addItem('log', 2, 34, "LOG #01 — CRASH SITE", "Rest by the Campfire to heal. Use your PULSE button if a crimson Time-Echo corners you.");
+        addItem('log', -20, -16, "LOG #02 — LOOP 29", "The storms are temporal rifts. Use your TORCH at night and eat shore-berries to survive.");
+        addItem('log', 25, 8, "LOG #03 — LOOP 41", "All three Phase Crystals unlock the central Beacon Tower. Ignite it to break the loop.");
+
+        for (let i = 0; i < 16; i++) {
+            const a = Math.random() * Math.PI * 2, r = 9 + Math.random() * 40;
+            addItem('berry', Math.cos(a) * r, Math.sin(a) * r);
+        }
+
+        // --- RAIN PARTICLE SYSTEM ---
+        const rainCount = 450;
+        const rainGeo = new THREE.BufferGeometry();
+        const rainPos = new Float32Array(rainCount * 3);
+        for (let i = 0; i < rainCount * 3; i += 3) {
+            rainPos[i] = (Math.random() - 0.5) * 60;
+            rainPos[i + 1] = Math.random() * 25;
+            rainPos[i + 2] = (Math.random() - 0.5) * 60;
+        }
+        rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+        const rainPoints = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0x99ccff, size: 0.22, transparent: true, opacity: 0.65 }));
+        rainPoints.visible = false;
+        scene.add(rainPoints);
+
+        // --- TOUCH CONTROLS & ABILITIES ---
+        let moveX = 0, moveZ = 0, yaw = 0, pitch = 0, isRunning = false, velY = 0, onGround = true;
+        let joyTouchId = null, lookTouchId = null, lastLookX = 0, lastLookY = 0;
+        const joyZone = document.getElementById('joy-zone'), joyKnob = document.getElementById('joy-knob');
+
+        joyZone.addEventListener('touchstart', e => { e.stopPropagation(); const t = e.changedTouches[0]; joyTouchId = t.identifier; updateJoy(t); });
+        joyZone.addEventListener('touchmove', e => { e.stopPropagation(); for (let t of e.changedTouches) if (t.identifier === joyTouchId) updateJoy(t); });
+        const resetJoy = e => { for (let t of e.changedTouches) if (t.identifier === joyTouchId) { joyTouchId = null; moveX = 0; moveZ = 0; joyKnob.style.transform = `translate(0px,0px)`; } };
+        joyZone.addEventListener('touchend', resetJoy); joyZone.addEventListener('touchcancel', resetJoy);
+
+        function updateJoy(t) {
+            const r = joyZone.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+            let dx = t.clientX - cx, dy = t.clientY - cy, max = 38, dist = Math.hypot(dx, dy);
+            if (dist > max) { dx = (dx / dist) * max; dy = (dy / dist) * max; }
+            joyKnob.style.transform = `translate(${dx}px,${dy}px)`; moveX = dx / max; moveZ = dy / max;
+        }
+
+        document.addEventListener('touchstart', e => {
+            for (let t of e.changedTouches) if (lookTouchId === null && t.target === renderer.domElement) {
+                lookTouchId = t.identifier; lastLookX = t.clientX; lastLookY = t.clientY;
+            }
+        });
+        document.addEventListener('touchmove', e => {
+            for (let t of e.changedTouches) if (t.identifier === lookTouchId) {
+                yaw -= (t.clientX - lastLookX) * 0.005;
+                pitch = Math.max(-1.3, Math.min(1.3, pitch - (t.clientY - lastLookY) * 0.005));
+                lastLookX = t.clientX; lastLookY = t.clientY;
+            }
+        });
+        document.addEventListener('touchend', e => { for (let t of e.changedTouches) if (t.identifier === lookTouchId) lookTouchId = null; });
+
+        document.getElementById('btn-sprint').addEventListener('touchstart', () => isRunning = true);
+        document.getElementById('btn-sprint').addEventListener('touchend', () => isRunning = false);
+        document.getElementById('btn-jump').addEventListener('touchstart', () => { if (onGround) { velY = 7.5; onGround = false; playTone(180, 'sine', 0.12, 0.08); } });
+
+        let torchOn = false;
+        const btnTorch = document.getElementById('btn-torch');
+        btnTorch.addEventListener('touchstart', () => {
+            torchOn = !torchOn;
+            torch.intensity = torchOn ? 3.5 : 0;
+            btnTorch.innerHTML = torchOn ? "TORCH<br>ON" : "TORCH<br>OFF";
+            playTone(torchOn ? 420 : 280, 'square', 0.06, 0.08);
+        });
+
+        let pulseCooldown = 0;
+        const btnPulse = document.getElementById('btn-pulse'), pulseFlash = document.getElementById('pulse-flash');
+        btnPulse.addEventListener('touchstart', () => {
+            if (pulseCooldown > 0) return;
+            pulseCooldown = 12;
+            pulseFlash.style.opacity = 1;
+            setTimeout(() => pulseFlash.style.opacity = 0, 250);
+            playTone(220, 'sawtooth', 0.45, 0.18);
+            for (let e of enemies) {
+                const dist = Math.hypot(camera.position.x - e.position.x, camera.position.z - e.position.z);
+                if (dist < 18) {
+                    e.userData.stun = 6;
+                    e.position.x += ((e.position.x - camera.position.x) / (dist || 1)) * 8;
+                    e.position.z += ((e.position.z - camera.position.z) / (dist || 1)) * 8;
+                }
+            }
+        });
+
+        // --- SURVIVAL & RADAR ---
+        let hp = 100, hg = 100, st = 100, crystals = 0, logs = 0, active = false, targetItem = null, stepTimer = 0;
+        const btnAct = document.getElementById('btn-act'), dangerEl = document.getElementById('danger');
+        const radarCtx = document.getElementById('radar').getContext('2d');
+
+        function drawRadar() {
+            radarCtx.clearRect(0, 0, 76, 76);
+            const cx = 38, cy = 38, scale = 0.7;
+            radarCtx.strokeStyle = 'rgba(0, 242, 254, 0.25)';
+            radarCtx.beginPath(); radarCtx.arc(cx, cy, 22, 0, Math.PI * 2); radarCtx.stroke();
+
+            const plot = (wx, wz, color, r = 2.5) => {
+                const dx = wx - camera.position.x, dz = wz - camera.position.z;
+                const rx = dx * Math.cos(-yaw) - dz * Math.sin(-yaw);
+                const rz = dx * Math.sin(-yaw) + dz * Math.cos(-yaw);
+                const px = cx + rx * scale, py = cy + rz * scale;
+                if (Math.hypot(px - cx, py - cy) < 34) {
+                    radarCtx.fillStyle = color;
+                    radarCtx.beginPath(); radarCtx.arc(px, py, r, 0, Math.PI * 2); radarCtx.fill();
+                }
+            };
+
+            plot(0, 0, '#ffffff', 3);
+            plot(campX, campZ, '#ff8800', 2.5);
+            items.forEach(it => {
+                if (!it.userData.collected) {
+                    if (it.userData.type === 'crystal') plot(it.position.x, it.position.z, '#00f2fe', 3);
+                    else if (it.userData.type === 'log') plot(it.position.x, it.position.z, '#ffd700', 2.5);
+                }
+            });
+            enemies.forEach(e => plot(e.position.x, e.position.z, '#ff2244', 3));
+
+            radarCtx.fillStyle = '#96c93d';
+            radarCtx.beginPath(); radarCtx.moveTo(cx, cy - 4); radarCtx.lineTo(cx - 3, cy + 3); radarCtx.lineTo(cx + 3, cy + 3); radarCtx.fill();
+        }
+
+        document.getElementById('start-btn').addEventListener('click', () => {
+            initAudio();
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+            document.getElementById('screen').style.display = 'none';
+            active = true;
+            syncViewportSize();
+        });
+
+        btnAct.addEventListener('touchstart', () => {
+            if (!targetItem) return;
+            if (targetItem === 'beacon') {
+                active = false; playTone(660, 'sine', 0.8, 0.2);
+                document.getElementById('screen').innerHTML = `<h1>LOOP BROKEN</h1><p>The Beacon ignites and splits the storm. You escaped Kael-Vora!</p><div class="screen-actions"><button onclick="location.reload()">PLAY AGAIN</button></div>`;
+                document.getElementById('screen').style.display = 'flex'; return;
+            }
+            targetItem.userData.collected = true; targetItem.visible = false;
+            if (targetItem.userData.type === 'crystal') {
+                crystals++; playTone(880, 'sine', 0.35, 0.15);
+                showStory("CRYSTAL FOUND", crystals === 3 ? "All 3 crystals collected! Return to the central Beacon Tower." : "Phase Crystal secured.");
+            } else if (targetItem.userData.type === 'log') {
+                logs++; playTone(520, 'triangle', 0.25, 0.15);
+                showStory(targetItem.userData.title, targetItem.userData.text);
+            } else {
+                hg = Math.min(100, hg + 30); hp = Math.min(100, hp + 12); playTone(320, 'sine', 0.15, 0.12);
+            }
+            document.getElementById('obj-txt').innerText = crystals < 3 ? `Crystals: ${crystals}/3 | Logs: ${logs}/3` : `IGNITE BEACON TOWER`;
+        });
+
+        let storyTimeout;
+        function showStory(t, b) {
+            document.getElementById('story-t').innerText = t; document.getElementById('story-b').innerText = b;
+            document.getElementById('story').style.display = 'block';
+            clearTimeout(storyTimeout); storyTimeout = setTimeout(() => document.getElementById('story').style.display = 'none', 7000);
+        }
+
+        // --- MAIN LOOP ---
+        const clock = new THREE.Clock();
+        let dayTime = 0.25, isRaining = false, weatherTimer = 25;
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.1);
+            const t = clock.elapsedTime;
+
+            weatherTimer -= dt;
+            if (weatherTimer <= 0) {
+                isRaining = !isRaining;
+                weatherTimer = isRaining ? 18 : 32;
+                rainPoints.visible = isRaining;
+                document.getElementById('weather-tag').innerText = isRaining ? "SKY: TEMPORAL STORM" : "SKY: CLEAR";
+            }
+
+            dayTime += dt * 0.007;
+            const sunA = dayTime * Math.PI * 2;
+            sun.position.set(Math.cos(sunA) * 80, Math.sin(sunA) * 80, 30);
+            sunDisc.position.copy(sun.position).multiplyScalar(2.5);
+            const stormDim = isRaining ? 0.55 : 1.0;
+            const dayF = Math.max(0.1, Math.sin(sunA)) * stormDim;
+            sun.intensity = dayF * 1.7;
+            scene.background = new THREE.Color().setHSL(0.58, isRaining ? 0.25 : 0.42, 0.05 + dayF * 0.42);
+            scene.fog.color.copy(scene.background);
+
+            waterTex.offset.x += dt * 0.04;
+            waterTex.offset.y += dt * 0.03;
+            clouds.forEach(cl => { cl.position.x += dt * 0.8; if (cl.position.x > 85) cl.position.x = -85; });
+
+            flareLight.intensity = Math.sin(t * 6) > 0 ? 5 : 0.4;
+            fireLight.intensity = 3.5 + Math.sin(t * 15) * 0.8;
+            fireFlame.scale.y = 0.9 + Math.sin(t * 18) * 0.2;
+            core.rotation.y += dt;
+            items.forEach(it => { if (!it.userData.collected && it.userData.type === 'crystal') it.rotation.y += dt * 1.5; });
+
+            if (active) {
+                camera.rotation.y = yaw; camera.rotation.x = pitch;
+                const moving = Math.hypot(moveX, moveZ) > 0.1;
+                const sprinting = isRunning && st > 5 && moving;
+                const spd = sprinting ? 10 : 5.5;
+                st = sprinting ? Math.max(0, st - dt * 24) : Math.min(100, st + dt * 15);
+
+                const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+                const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+                camera.position.addScaledVector(fwd, -moveZ * spd * dt);
+                camera.position.addScaledVector(right, moveX * spd * dt);
+
+                if (moving && onGround) {
+                    stepTimer -= dt;
+                    if (stepTimer <= 0) { playTone(sprinting ? 115 : 85, 'triangle', 0.06, 0.06); stepTimer = sprinting ? 0.32 : 0.5; }
+                }
+
+                const gY = getHeight(camera.position.x, camera.position.z) + 1.9;
+                velY -= 19 * dt; camera.position.y += velY * dt;
+                if (camera.position.y < gY) { camera.position.y = gY; velY = 0; onGround = true; }
+
+                if (isRaining) {
+                    rainPoints.position.set(camera.position.x, 0, camera.position.z);
+                    const rp = rainGeo.attributes.position.array;
+                    for (let i = 1; i < rp.length; i += 3) {
+                        rp[i] -= 28 * dt;
+                        if (rp[i] < 0) rp[i] = 24;
+                    }
+                    rainGeo.attributes.position.needsUpdate = true;
+                }
+
+                if (Math.hypot(camera.position.x - campX, camera.position.z - campZ) < 5) {
+                    hp = Math.min(100, hp + dt * 8);
+                    st = Math.min(100, st + dt * 20);
+                }
+
+                if (pulseCooldown > 0) {
+                    pulseCooldown = Math.max(0, pulseCooldown - dt);
+                    btnPulse.innerHTML = pulseCooldown > 0 ? `PULSE<br>${Math.ceil(pulseCooldown)}s` : "PULSE<br>READY";
+                }
+
+                let minEnemyDist = 999;
+                for (let e of enemies) {
+                    e.rotation.y += dt * 2;
+                    if (e.userData.stun > 0) { e.userData.stun -= dt; continue; }
+                    const distToPlayer = Math.hypot(camera.position.x - e.position.x, camera.position.z - e.position.z);
+                    minEnemyDist = Math.min(minEnemyDist, distToPlayer);
+
+                    if (distToPlayer < 16) {
+                        e.position.x += ((camera.position.x - e.position.x) / distToPlayer) * 3.8 * dt;
+                        e.position.z += ((camera.position.z - e.position.z) / distToPlayer) * 3.8 * dt;
+                        if (distToPlayer < 2.2) hp = Math.max(0, hp - dt * 22);
+                    } else {
+                        e.userData.angle += dt * 0.6;
+                        e.position.x = e.userData.homeX + Math.cos(e.userData.angle) * 6;
+                        e.position.z = e.userData.homeZ + Math.sin(e.userData.angle) * 6;
+                    }
+                    e.position.y = getHeight(e.position.x, e.position.z) + 1.4 + Math.sin(t * 4) * 0.25;
+                }
+                dangerEl.style.opacity = minEnemyDist < 12 ? Math.max(0, 1 - minEnemyDist / 12) : 0;
+
+                hg = Math.max(0, hg - dt * 0.75);
+                if (hg <= 0) hp = Math.max(0, hp - dt * 3);
+                if (camera.position.y < 1.4) hp = Math.max(0, hp - dt * 4);
+
+                document.getElementById('hp').style.width = hp + '%';
+                document.getElementById('hg').style.width = hg + '%';
+                document.getElementById('st').style.width = st + '%';
+                drawRadar();
+
+                if (hp <= 0) {
+                    active = false; playTone(120, 'sawtooth', 0.6, 0.2);
+                    document.getElementById('screen').innerHTML = `<h1 style="color:#ff416c">ECHO LOST</h1><p>The island claimed you before the beacon could ignite.</p><div class="screen-actions"><button onclick="location.reload()">TRY AGAIN</button></div>`;
+                    document.getElementById('screen').style.display = 'flex';
+                }
+
+                targetItem = null;
+                if (crystals >= 3 && camera.position.distanceTo(beacon.position) < 7) { targetItem = 'beacon'; btnAct.innerText = "IGNITE"; }
+                else {
+                    for (let it of items) {
+                        if (!it.userData.collected && camera.position.distanceTo(it.position) < 4.2) { targetItem = it; btnAct.innerText = "TAKE"; break; }
+                    }
+                }
+                btnAct.style.display = targetItem ? 'flex' : 'none';
+            }
+            renderer.render(scene, camera);
+        }
+        animate();
+    </script>
+</body>
+</html>  
